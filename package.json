@@ -1,0 +1,57 @@
+{
+	"name": "directus-extension-resend-verification-email",
+	"description": "Resend registration verification emails without creating users",
+	"icon": "forward_to_inbox",
+	"version": "1.0.0",
+	"author": {
+		"email": "scharpentier0@gmail.com",
+		"name": "Samuel Charpentier"
+	},
+	"license": "MIT",
+	"keywords": [
+		"directus",
+		"directus-extension",
+		"directus-extension-endpoint"
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/SamuelCharpentier/directus-extension-resend-verification-email.git"
+	},
+	"bugs": {
+		"url": "https://github.com/SamuelCharpentier/directus-extension-resend-verification-email/issues"
+	},
+	"publishConfig": {
+		"access": "public",
+		"registry": "https://registry.npmjs.org"
+	},
+	"homepage": "https://github.com/SamuelCharpentier/directus-extension-resend-verification-email",
+	"type": "module",
+	"files": [
+		"dist"
+	],
+	"directus:extension": {
+		"type": "endpoint",
+		"path": "dist/index.js",
+		"source": "src/index.ts",
+		"host": "^11.17.3"
+	},
+	"scripts": {
+		"build": "directus-extension build",
+		"dev": "directus-extension build -w --no-minify",
+		"link": "directus-extension link",
+		"prepack": "npm test && npm run build && npm run validate",
+		"test": "vitest run",
+		"validate": "directus-extension validate"
+	},
+	"packageManager": "pnpm@11.20.0",
+	"dependencies": {
+		"jsonwebtoken": "^9.0.2"
+	},
+	"devDependencies": {
+		"@directus/extensions-sdk": "18.0.2",
+		"@types/jsonwebtoken": "^9.0.10",
+		"@types/node": "^26.2.0",
+		"typescript": "^7.0.2",
+		"vitest": "^4.1.0"
+	}
+}
