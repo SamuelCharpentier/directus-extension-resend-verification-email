@@ -49,66 +49,74 @@ async function waitForMinimumDuration(startedAt: number, duration: number): Prom
 	}
 }
 
-export default defineEndpoint((router, { database, env, getSchema, logger, services }) => {
-	router.post('/', async (request, response) => {
-		const startedAt = performance.now();
+export default defineEndpoint({
+	id: 'resend-verification-email',
+	handler: (router, { database, env, getSchema, logger, services }) => {
+		router.post('/', async (request, response) => {
+			const startedAt = performance.now();
 
-		try {
-			const body = (request.body ?? {}) as RequestBody;
-			const requestedEmail = typeof body.email === 'string' ? body.email.trim() : '';
-			const requestedVerificationUrl =
-				typeof body.verification_url === 'string' ? body.verification_url : null;
+			try {
+				const body = (request.body ?? {}) as RequestBody;
+				const requestedEmail = typeof body.email === 'string' ? body.email.trim() : '';
+				const requestedVerificationUrl =
+					typeof body.verification_url === 'string' ? body.verification_url : null;
 
-			if (!requestedEmail) return;
-			if (
-				requestedVerificationUrl &&
-				!isUrlAllowed(requestedVerificationUrl, env['USER_REGISTER_URL_ALLOW_LIST'])
-			) {
-				return;
-			}
+				if (!requestedEmail) return;
+				if (
+					requestedVerificationUrl &&
+					!isUrlAllowed(requestedVerificationUrl, env['USER_REGISTER_URL_ALLOW_LIST'])
+				) {
+					return;
+				}
 
-			const user = await database
-				.select('email', 'first_name', 'last_name', 'status')
-				.from('directus_users')
-				.whereRaw('LOWER(??) = ?', ['email', requestedEmail.toLowerCase()])
-				.first();
+				const user = await database
+					.select('email', 'first_name', 'last_name', 'status')
+					.from('directus_users')
+					.whereRaw('LOWER(??) = ?', ['email', requestedEmail.toLowerCase()])
+					.first();
 
-			if (!user || user.status !== 'unverified') return;
+				if (!user || user.status !== 'unverified') return;
 
-			const verificationUrl = new URL(
-				requestedVerificationUrl ??
-					new URL('/users/register/verify-email', String(env['PUBLIC_URL'])).toString(),
-			);
-			const token = jwt.sign(
-				{ email: user.email, scope: 'pending-registration' },
-				String(env['SECRET']),
-				{
-					expiresIn: env['EMAIL_VERIFICATION_TOKEN_TTL'] as jwt.SignOptions['expiresIn'],
-					issuer: 'directus',
-				},
-			);
-			verificationUrl.searchParams.set('token', token);
-
-			const schema = await getSchema();
-			const mailService = new services.MailService({ schema, knex: database });
-			await mailService.send({
-				to: user.email,
-				subject: 'Verify your email address',
-				template: {
-					name: 'user-registration',
-					data: {
-						url: verificationUrl.toString(),
-						email: user.email,
-						first_name: user.first_name ?? null,
-						last_name: user.last_name ?? null,
+				const verificationUrl = new URL(
+					requestedVerificationUrl ??
+						new URL(
+							'/users/register/verify-email',
+							String(env['PUBLIC_URL']),
+						).toString(),
+				);
+				const token = jwt.sign(
+					{ email: user.email, scope: 'pending-registration' },
+					String(env['SECRET']),
+					{
+						expiresIn: env[
+							'EMAIL_VERIFICATION_TOKEN_TTL'
+						] as jwt.SignOptions['expiresIn'],
+						issuer: 'directus',
 					},
-				},
-			});
-		} catch (error) {
-			logger.error(error, 'Could not resend email verification mail');
-		} finally {
-			await waitForMinimumDuration(startedAt, minimumDuration(env));
-			response.status(204).send();
-		}
-	});
+				);
+				verificationUrl.searchParams.set('token', token);
+
+				const schema = await getSchema();
+				const mailService = new services.MailService({ schema, knex: database });
+				await mailService.send({
+					to: user.email,
+					subject: 'Verify your email address',
+					template: {
+						name: 'user-registration',
+						data: {
+							url: verificationUrl.toString(),
+							email: user.email,
+							first_name: user.first_name ?? null,
+							last_name: user.last_name ?? null,
+						},
+					},
+				});
+			} catch (error) {
+				logger.error(error, 'Could not resend email verification mail');
+			} finally {
+				await waitForMinimumDuration(startedAt, minimumDuration(env));
+				response.status(204).send();
+			}
+		});
+	},
 });

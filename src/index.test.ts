@@ -33,7 +33,10 @@ function setup(
 		}),
 	};
 
-	(endpoint as unknown as (router: unknown, context: unknown) => void)(router, {
+	if (typeof endpoint === 'function') throw new Error('Expected an endpoint with an explicit ID');
+
+	expect(endpoint.id).toBe('resend-verification-email');
+	(endpoint.handler as unknown as (router: unknown, context: unknown) => void)(router, {
 		database,
 		env: {
 			SECRET: 'test-secret',
